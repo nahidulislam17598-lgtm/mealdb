@@ -1,1 +1,43 @@
 /* Custom styles for Meal Finder */
+
+body {
+  font-family: "Poppins", sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6, .navbar-brand {
+  font-family: "Poppins", sans-serif;
+}
+
+.hero-banner {
+  background: linear-gradient(135deg, #2b1810 0%, #7c2d12 55%, #c2410c 100%);
+}
+
+.hero-search-card {
+  border-radius: 0.75rem;
+}
+
+.meal-card {
+  border: none;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.meal-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 0.75rem 1.5rem rgba(0, 0, 0, 0.12) !important;
+}
+
+.meal-card-img {
+  height: 220px;
+  width: 100%;
+  object-fit: cover;
+  border-top-left-radius: 0.75rem;
+  border-top-right-radius: 0.75rem;
+}
+
+.meal-instructions {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #495057;
+}

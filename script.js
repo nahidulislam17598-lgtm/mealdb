@@ -5,15 +5,21 @@ const statusEl = document.getElementById("status");
 const resultsEl = document.getElementById("results");
 const showAllBtn = document.getElementById("showAllBtn");
 
+const INSTRUCTIONS_PREVIEW_LENGTH = 180;
+
 let allMeals = [];
 let currentLimit = 5;
 let currentSearchTerm = "";
+
+function formatMealWord(count) {
+  return count === 1 ? "meal" : "meals";
+}
 
 function showStatusMessage(message, alertClass = "") {
   statusEl.innerHTML = "";
   if (alertClass) {
     const alertDiv = document.createElement("div");
-    alertDiv.className = `alert ${alertClass} mb-0`;
+    alertDiv.className = `alert ${alertClass} d-inline-block mb-0`;
     alertDiv.setAttribute("role", "alert");
     alertDiv.textContent = message;
     statusEl.appendChild(alertDiv);
@@ -31,43 +37,85 @@ function showLoadingSpinner() {
   `;
 }
 
+function setSearchButtonLoading(isLoading) {
+  searchBtn.disabled = isLoading;
+  if (isLoading) {
+    searchBtn.innerHTML = `
+      <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+      <span>Searching...</span>
+    `;
+  } else {
+    searchBtn.textContent = "Search";
+  }
+}
+
 function createMealCard(meal) {
   const col = document.createElement("div");
   col.className = "col-12 col-md-6 col-lg-4";
 
   const card = document.createElement("div");
-  card.className = "card h-100 shadow-sm";
+  card.className = "card meal-card h-100 shadow-sm";
 
   const img = document.createElement("img");
   img.src = meal.strMealThumb || "";
   img.alt = meal.strMeal || "Meal image";
-  img.className = "card-img-top";
+  img.className = "card-img-top meal-card-img";
 
   const body = document.createElement("div");
   body.className = "card-body d-flex flex-column";
 
   const title = document.createElement("h5");
-  title.className = "card-title";
+  title.className = "card-title fw-semibold mb-2";
   title.textContent = meal.strMeal || "Untitled Meal";
 
-  const subtitle = document.createElement("h6");
-  subtitle.className = "card-subtitle mb-2 text-muted";
-  const category = meal.strCategory || "Unknown Category";
-  const area = meal.strArea || "Unknown Area";
-  subtitle.textContent = `${category} • ${area}`;
+  const badgesWrapper = document.createElement("div");
+  badgesWrapper.className = "d-flex flex-wrap gap-2 mb-2";
+
+  const categoryBadge = document.createElement("span");
+  categoryBadge.className = "badge bg-warning text-dark";
+  categoryBadge.textContent = meal.strCategory || "Unknown Category";
+
+  const areaBadge = document.createElement("span");
+  areaBadge.className = "badge bg-info text-dark";
+  areaBadge.textContent = meal.strArea || "Unknown Area";
+
+  badgesWrapper.appendChild(categoryBadge);
+  badgesWrapper.appendChild(areaBadge);
 
   const mealId = document.createElement("p");
-  mealId.className = "small text-secondary mb-2";
+  mealId.className = "small text-muted mb-2";
   mealId.textContent = `Meal ID: ${meal.idMeal || "N/A"}`;
 
+  const fullText = (meal.strInstructions || "").trim();
+  const isLong = fullText.length > INSTRUCTIONS_PREVIEW_LENGTH;
+  const shortText = isLong
+    ? `${fullText.slice(0, INSTRUCTIONS_PREVIEW_LENGTH).trimEnd()}...`
+    : fullText;
+
   const instructions = document.createElement("p");
-  instructions.className = "card-text";
-  instructions.textContent = meal.strInstructions || "";
+  instructions.className = "card-text meal-instructions mb-2";
+  instructions.textContent = shortText;
 
   body.appendChild(title);
-  body.appendChild(subtitle);
+  body.appendChild(badgesWrapper);
   body.appendChild(mealId);
   body.appendChild(instructions);
+
+  if (isLong) {
+    let expanded = false;
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "btn btn-link btn-sm p-0 mt-auto align-self-start text-decoration-none fw-medium";
+    toggleBtn.textContent = "Read more";
+
+    toggleBtn.addEventListener("click", () => {
+      expanded = !expanded;
+      instructions.textContent = expanded ? fullText : shortText;
+      toggleBtn.textContent = expanded ? "Show less" : "Read more";
+    });
+
+    body.appendChild(toggleBtn);
+  }
 
   card.appendChild(img);
   card.appendChild(body);
@@ -108,6 +156,7 @@ async function handleSearch() {
   currentSearchTerm = text;
   currentLimit = getValidatedLimit();
   showLoadingSpinner();
+  setSearchButtonLoading(true);
 
   try {
     const url = `https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(text)}`;
@@ -127,19 +176,25 @@ async function handleSearch() {
     const initialMeals = allMeals.slice(0, currentLimit);
     renderMeals(initialMeals);
 
-    if (allMeals.length > currentLimit) {
-      const remaining = allMeals.length - currentLimit;
-      showStatusMessage(`Showing ${currentLimit} of ${allMeals.length} meals for '${text}'`);
+    const total = allMeals.length;
+    if (total > currentLimit) {
+      const remaining = total - currentLimit;
+      showStatusMessage(`Showing ${currentLimit} of ${total} ${formatMealWord(total)} for '${text}'`);
       showAllBtn.textContent = `SHOW ALL (${remaining} more)`;
       showAllBtn.classList.remove("d-none");
+    } else if (total === 1) {
+      showStatusMessage(`Showing 1 meal for '${text}'`);
+      showAllBtn.classList.add("d-none");
     } else {
-      showStatusMessage(`Showing all ${allMeals.length} meals for '${text}'`);
+      showStatusMessage(`Showing all ${total} meals for '${text}'`);
       showAllBtn.classList.add("d-none");
     }
 
     resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     showStatusMessage("Something went wrong. Please try again.", "alert-danger");
+  } finally {
+    setSearchButtonLoading(false);
   }
 }
 
@@ -147,7 +202,13 @@ showAllBtn.addEventListener("click", () => {
   const remainingMeals = allMeals.slice(currentLimit);
   renderMeals(remainingMeals);
   showAllBtn.classList.add("d-none");
-  showStatusMessage(`Showing all ${allMeals.length} meals for '${currentSearchTerm}'`);
+
+  const total = allMeals.length;
+  if (total === 1) {
+    showStatusMessage(`Showing 1 meal for '${currentSearchTerm}'`);
+  } else {
+    showStatusMessage(`Showing all ${total} meals for '${currentSearchTerm}'`);
+  }
 });
 
 searchBtn.addEventListener("click", handleSearch);
