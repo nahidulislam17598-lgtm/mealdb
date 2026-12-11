@@ -1,8 +1,13 @@
 const searchInput = document.getElementById("searchInput");
+const resultCountInput = document.getElementById("resultCount");
 const searchBtn = document.getElementById("searchBtn");
 const statusEl = document.getElementById("status");
 const resultsEl = document.getElementById("results");
 const showAllBtn = document.getElementById("showAllBtn");
+
+let allMeals = [];
+let currentLimit = 5;
+let currentSearchTerm = "";
 
 function showStatusMessage(message, alertClass = "") {
   statusEl.innerHTML = "";
@@ -79,9 +84,19 @@ function renderMeals(meals) {
   resultsEl.appendChild(fragment);
 }
 
+function getValidatedLimit() {
+  const parsed = parseInt(resultCountInput.value, 10);
+  if (Number.isNaN(parsed) || parsed < 1) {
+    resultCountInput.value = 5;
+    return 5;
+  }
+  return parsed;
+}
+
 async function handleSearch() {
   const text = searchInput.value.trim();
 
+  allMeals = [];
   resultsEl.innerHTML = "";
   showAllBtn.classList.add("d-none");
 
@@ -90,6 +105,8 @@ async function handleSearch() {
     return;
   }
 
+  currentSearchTerm = text;
+  currentLimit = getValidatedLimit();
   showLoadingSpinner();
 
   try {
@@ -106,13 +123,32 @@ async function handleSearch() {
       return;
     }
 
-    renderMeals(data.meals);
-    showStatusMessage(`Found ${data.meals.length} meals for '${text}'`);
+    allMeals = data.meals;
+    const initialMeals = allMeals.slice(0, currentLimit);
+    renderMeals(initialMeals);
+
+    if (allMeals.length > currentLimit) {
+      const remaining = allMeals.length - currentLimit;
+      showStatusMessage(`Showing ${currentLimit} of ${allMeals.length} meals for '${text}'`);
+      showAllBtn.textContent = `SHOW ALL (${remaining} more)`;
+      showAllBtn.classList.remove("d-none");
+    } else {
+      showStatusMessage(`Showing all ${allMeals.length} meals for '${text}'`);
+      showAllBtn.classList.add("d-none");
+    }
+
     resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     showStatusMessage("Something went wrong. Please try again.", "alert-danger");
   }
 }
+
+showAllBtn.addEventListener("click", () => {
+  const remainingMeals = allMeals.slice(currentLimit);
+  renderMeals(remainingMeals);
+  showAllBtn.classList.add("d-none");
+  showStatusMessage(`Showing all ${allMeals.length} meals for '${currentSearchTerm}'`);
+});
 
 searchBtn.addEventListener("click", handleSearch);
 searchInput.addEventListener("keydown", (event) => {
